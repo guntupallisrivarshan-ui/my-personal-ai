@@ -46,6 +46,8 @@ h1{font-size:clamp(28px,5vw,42px);letter-spacing:-1.5px;margin-bottom:12px}
 .avatar{width:31px;height:31px;flex-shrink:0;border-radius:10px;background:#292442;display:grid;place-items:center;font-size:13px}
 .message.user .avatar{background:#253344}
 .message-body{padding-top:3px;min-width:0}
+.message.error .avatar{background:#3a2029;color:#ff9aa8}
+.message.error .message-body{color:#ffb4bd}
 .composer-wrap{padding:12px 20px 20px}
 .composer{max-width:780px;margin:auto;border:1px solid #353847;background:#171922;border-radius:18px;padding:12px;box-shadow:0 10px 40px #0005}
 textarea{width:100%;resize:none;background:transparent;border:0;outline:0;color:var(--text);font:15px Arial;padding:8px;min-height:45px;max-height:150px}
@@ -140,7 +142,7 @@ function render(){
   messages.innerHTML='';
   current.forEach(m=>{
     const div=document.createElement('div');
-    div.className='message '+m.role;
+    div.className='message '+m.role+(m.error?' error':'');
     const avatar=document.createElement('div');
     avatar.className='avatar';
     avatar.textContent=m.role==='user'?'Y':'✦';
@@ -149,10 +151,6 @@ function render(){
     body.textContent=m.text;
     div.append(avatar,body);
     messages.appendChild(div);
-  });
-  document.getElementById('content').scrollTop=document.getElementById('content').scrollHeight;
-}
-let sending=false;
 async function sendMessage(){
   const value=promptBox.value.trim();
   if(!value||sending)return;
@@ -166,23 +164,60 @@ async function sendMessage(){
   const sendButton=document.getElementById('send');
   sendButton.disabled=true;
   sendButton.textContent='Thinking...';
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),45000);
   try{
     const response=await fetch('/api/chat',{
       method:'POST',
       headers:{'Content-Type':'application/json'},
       body:JSON.stringify({
         messages:current.map(m=>({role:m.role,content:m.text}))
-      })
+      }),
+      signal:controller.signal
     });
-    const data=await response.json();
-    if(!response.ok)throw new Error(data.error||'Request failed');
-    current.push({role:'assistant',text:data.reply||'No response received.'});
+
+    let data;
+    try{
+      data=await response.json();
+    }catch(parseError){
+      throw new Error('The server returned an invalid response. Please try again.');
+    }
+
+    if(!response.ok){
+      if(response.status===429){
+        throw new Error(data.error||'Too many requests. Please wait a minute and try again.');
+      }
+      if(response.status>=500){
+        throw new Error(data.error||'Nova AI is temporarily unavailable. Please try again shortly.');
+      }
+      throw new Error(data.error||'Your request could not be processed. Please check it and try again.');
+    }
+
+    const reply=typeof data.reply==='string'&&data.reply.trim()
+      ?data.reply
+      :'Nova AI returned an empty response. Please try again.';
+    current.push({role:'assistant',text:reply});
   }catch(error){
-    current.push({role:'assistant',text:'Sorry, I could not get a response. '+(error.message||'Please try again.')});
+    let message;
+    if(error.name==='AbortError'){
+      message='Nova AI took too long to respond. Please try again.';
+    }else if(error instanceof TypeError){
+      message='Unable to connect to Nova AI. Check your internet connection and try again.';
+    }else{
+      message=error.message||'Something went wrong. Please try again.';
+    }
+    current.push({role:'assistant',text:'⚠️ '+message,error:true});
   }finally{
+    clearTimeout(timeout);
     saveChats();
     sending=false;
     sendButton.disabled=false;
+    sendButton.textContent='↑ Send';
+    render();
+    updateHistory();
+    promptBox.focus();
+  }
+}Button.disabled=false;
     sendButton.textContent='↑ Send';
     render();
     updateHistory();
