@@ -36,6 +36,20 @@ export default {
           );
         }
 
+        // Rate limiting: 10 requests per minute per IP
+        const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+
+        const { success } = await env.NOVA_RATE_LIMITER.limit({
+          key: ip
+        });
+
+        if (!success) {
+          return Response.json(
+            { error: "Too many requests. Please wait a minute and try again." },
+            { status: 429 }
+          );
+        }
+
         const result = await env.AI.run(
           "@cf/google/gemma-4-26b-a4b-it",
           {
