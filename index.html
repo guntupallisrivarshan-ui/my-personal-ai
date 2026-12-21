@@ -16,6 +16,8 @@ body{height:100vh;background:var(--bg);color:var(--text);font-family:Inter,Arial
 .new,.search,.history button{background:transparent;border:1px solid var(--line);color:var(--text);padding:12px;border-radius:11px;text-align:left;cursor:pointer;font-size:14px}
 .new{background:var(--accent);border:0;color:white;font-weight:650;text-align:center}
 .search{color:var(--muted)}
+.clear-all{background:transparent;border:0;color:#9298a7;text-align:left;padding:4px 12px;font-size:12px;cursor:pointer}
+.clear-all:hover{color:#ff8b9b}
 .section{font-size:11px;color:var(--muted);letter-spacing:1.5px;margin:10px 4px 0}
 .history{display:flex;flex-direction:column;gap:7px;overflow:auto}
 .history-item{display:flex;align-items:center;gap:4px;border-radius:10px}
@@ -70,6 +72,7 @@ textarea{width:100%;resize:none;background:transparent;border:0;outline:0;color:
 <div class="brand">✦ nova<span>AI</span></div>
 <button class="new" onclick="newChat()">＋ New chat</button>
 <button class="search" onclick="searchChats()">⌕ Search chats</button>
+<button class="clear-all" onclick="clearAllChats()">Clear all chats</button>
 <div class="section">YOUR CONVERSATIONS</div>
 <div class="history" id="history"></div>
 <div class="profile">✦ &nbsp; Nova AI<br><br>Personal AI Assistant</div>
@@ -204,6 +207,19 @@ function deleteChat(index){
   }
   chats.splice(index,1);
   saveChats();
+  updateHistory();
+}
+function clearAllChats(){
+  if(chats.length===0){
+    alert('There are no saved conversations to clear.');
+    return;
+  }
+  const confirmed=confirm('Delete ALL saved conversations? This cannot be undone.');
+  if(!confirmed)return;
+  chats=[];
+  current=[];
+  saveChats();
+  render();
   updateHistory();
 }
 function updateHistory(){
