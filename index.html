@@ -18,7 +18,11 @@ body{height:100vh;background:var(--bg);color:var(--text);font-family:Inter,Arial
 .search{color:var(--muted)}
 .section{font-size:11px;color:var(--muted);letter-spacing:1.5px;margin:10px 4px 0}
 .history{display:flex;flex-direction:column;gap:7px;overflow:auto}
-.history button{border:0;color:#c4c7d0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.history-item{display:flex;align-items:center;gap:4px;border-radius:10px}
+.history-item:hover{background:#20222d}
+.history-open{flex:1;min-width:0;border:0!important;color:#c4c7d0!important;background:transparent!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:11px 8px!important}
+.history-delete{flex:0 0 34px;border:0!important;background:transparent!important;color:#9298a7!important;padding:9px 6px!important;text-align:center!important;border-radius:8px!important}
+.history-delete:hover{background:#3a2029!important;color:#ff8b9b!important}
 .history button:hover,.search:hover{background:#20222d}
 .profile{margin-top:auto;border-top:1px solid var(--line);padding-top:16px;font-size:13px;color:var(--muted)}
 .main{flex:1;display:flex;flex-direction:column;min-width:0}
@@ -189,18 +193,42 @@ function newChat(){
   promptBox.focus();
   document.getElementById('sidebar').classList.remove('open');
 }
+function deleteChat(index){
+  const chat=chats[index];
+  if(!chat)return;
+  const confirmed=confirm('Delete this conversation? This cannot be undone.');
+  if(!confirmed)return;
+  if(current===chat){
+    current=[];
+    render();
+  }
+  chats.splice(index,1);
+  saveChats();
+  updateHistory();
+}
 function updateHistory(){
   const history=document.getElementById('history');
   history.innerHTML='';
-  chats.forEach(chat=>{
-    const b=document.createElement('button');
-    b.textContent=chat.find(m=>m.role==='user')?.text||'New conversation';
-    b.onclick=()=>{
+  chats.forEach((chat,index)=>{
+    const item=document.createElement('div');
+    item.className='history-item';
+    const openButton=document.createElement('button');
+    openButton.className='history-open';
+    openButton.textContent=chat.find(m=>m.role==='user')?.text||'New conversation';
+    openButton.title='Open conversation';
+    openButton.onclick=()=>{
       current=chat;
       render();
       document.getElementById('sidebar').classList.remove('open');
     };
-    history.appendChild(b);
+    const deleteButton=document.createElement('button');
+    deleteButton.className='history-delete';
+    deleteButton.textContent='×';
+    deleteButton.title='Delete conversation';
+    deleteButton.setAttribute('aria-label','Delete conversation');
+    deleteButton.onclick=()=>deleteChat(index);
+    item.append(openButton,deleteButton);
+    history.appendChild(item);
   });
 }
 function searchChats(){
