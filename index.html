@@ -105,85 +105,122 @@ textarea{width:100%;resize:none;background:transparent;border:0;outline:0;color:
 </main>
 </div>
 <script>
+const STORAGE_KEY='nova_ai_chats_v1';
 let chats=[];
 let current=[];
 const messages=document.getElementById('messages');
 const welcome=document.getElementById('welcome');
 const promptBox=document.getElementById('prompt');
+
+function saveChats(){
+  try{
+    localStorage.setItem(STORAGE_KEY,JSON.stringify(chats));
+  }catch(error){
+    console.warn('Could not save chat history:',error);
+  }
+}
+function loadChats(){
+  try{
+    const saved=JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]');
+    chats=Array.isArray(saved)?saved.filter(Array.isArray):[];
+  }catch(error){
+    chats=[];
+  }
+  updateHistory();
+}
 function render(){
-welcome.style.display=current.length?'none':'block';
-messages.innerHTML='';
-current.forEach(m=>{
-const div=document.createElement('div');
-div.className='message '+m.role;
-const avatar=document.createElement('div');
-avatar.className='avatar';
-avatar.textContent=m.role==='user'?'Y':'✦';
-const body=document.createElement('div');
-body.className='message-body';
-body.textContent=m.text;
-div.append(avatar,body);
-messages.appendChild(div);
-});
-document.getElementById('content').scrollTop=document.getElementById('content').scrollHeight;
+  welcome.style.display=current.length?'none':'block';
+  messages.innerHTML='';
+  current.forEach(m=>{
+    const div=document.createElement('div');
+    div.className='message '+m.role;
+    const avatar=document.createElement('div');
+    avatar.className='avatar';
+    avatar.textContent=m.role==='user'?'Y':'✦';
+    const body=document.createElement('div');
+    body.className='message-body';
+    body.textContent=m.text;
+    div.append(avatar,body);
+    messages.appendChild(div);
+  });
+  document.getElementById('content').scrollTop=document.getElementById('content').scrollHeight;
 }
 let sending=false;
 async function sendMessage(){
-const value=promptBox.value.trim();
-if(!value||sending)return;
-current.push({role:'user',text:value});
-if(!chats.includes(current))chats.unshift(current);
-promptBox.value='';
-render();
-updateHistory();
-sending=true;
-const sendButton=document.getElementById('send');
-sendButton.disabled=true;
-sendButton.textContent='Thinking...';
-try{
-const response=await fetch('/api/chat',{
-method:'POST',
-headers:{'Content-Type':'application/json'},
-body:JSON.stringify({
-messages:current.map(m=>({role:m.role,content:m.text}))
-})
-});
-const data=await response.json();
-if(!response.ok)throw new Error(data.error||'Request failed');
-current.push({role:'assistant',text:data.reply||'No response received.'});
-}catch(error){
-current.push({role:'assistant',text:'Sorry, I could not get a response. '+(error.message||'Please try again.')});
-}finally{
-sending=false;
-sendButton.disabled=false;
-sendButton.textContent='↑ Send';
-render();
-updateHistory();
-promptBox.focus();
-}
+  const value=promptBox.value.trim();
+  if(!value||sending)return;
+  current.push({role:'user',text:value});
+  if(!chats.includes(current))chats.unshift(current);
+  promptBox.value='';
+  saveChats();
+  render();
+  updateHistory();
+  sending=true;
+  const sendButton=document.getElementById('send');
+  sendButton.disabled=true;
+  sendButton.textContent='Thinking...';
+  try{
+    const response=await fetch('/api/chat',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        messages:current.map(m=>({role:m.role,content:m.text}))
+      })
+    });
+    const data=await response.json();
+    if(!response.ok)throw new Error(data.error||'Request failed');
+    current.push({role:'assistant',text:data.reply||'No response received.'});
+  }catch(error){
+    current.push({role:'assistant',text:'Sorry, I could not get a response. '+(error.message||'Please try again.')});
+  }finally{
+    saveChats();
+    sending=false;
+    sendButton.disabled=false;
+    sendButton.textContent='↑ Send';
+    render();
+    updateHistory();
+    promptBox.focus();
+  }
 }
 function suggest(value){promptBox.value=value;sendMessage()}
-function newChat(){if(current.length)chats.unshift(current);current=[];render();updateHistory();promptBox.focus()}
+function newChat(){
+  current=[];
+  render();
+  promptBox.focus();
+  document.getElementById('sidebar').classList.remove('open');
+}
 function updateHistory(){
-const history=document.getElementById('history');
-history.innerHTML='';
-chats.forEach((chat)=>{
-const b=document.createElement('button');
-b.textContent=chat.find(m=>m.role==='user')?.text||'New conversation';
-b.onclick=()=>{current=chat;render()};
-history.appendChild(b);
-});
+  const history=document.getElementById('history');
+  history.innerHTML='';
+  chats.forEach(chat=>{
+    const b=document.createElement('button');
+    b.textContent=chat.find(m=>m.role==='user')?.text||'New conversation';
+    b.onclick=()=>{
+      current=chat;
+      render();
+      document.getElementById('sidebar').classList.remove('open');
+    };
+    history.appendChild(b);
+  });
 }
 function searchChats(){
-const q=prompt('Search your conversations:');
-if(!q)return;
-const found=chats.find(c=>c.some(m=>m.text.toLowerCase().includes(q.toLowerCase())));
-if(found){current=found;render()}else alert('No matching conversation found.');
+  const q=prompt('Search your conversations:');
+  if(!q||!q.trim())return;
+  const query=q.trim().toLowerCase();
+  const found=chats.find(chat=>chat.some(m=>(m.text||'').toLowerCase().includes(query)));
+  if(found){
+    current=found;
+    render();
+    document.getElementById('sidebar').classList.remove('open');
+  }else{
+    alert('No matching conversation found.');
+  }
 }
 function toggleMenu(){document.getElementById('sidebar').classList.toggle('open')}
 promptBox.addEventListener('keydown',e=>{
-if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMessage()}
+  if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMessage()}
 });
+loadChats();
 </script>
   <script type="module" src="/src/main.js"></script>
 </body>
