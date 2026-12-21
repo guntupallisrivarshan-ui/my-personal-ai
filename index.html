@@ -76,7 +76,7 @@ textarea{width:100%;resize:none;background:transparent;border:0;outline:0;color:
 <button class="menu" onclick="toggleMenu()">☰</button>
 <div class="model">Nova AI <span style="color:#8b7cff">✦</span></div>
 </div>
-<div class="status">● Interface preview</div>
+<div class="status">● AI assistant</div>
 </header>
 <section class="content" id="content">
 <div class="welcome" id="welcome">
@@ -127,17 +127,40 @@ messages.appendChild(div);
 });
 document.getElementById('content').scrollTop=document.getElementById('content').scrollHeight;
 }
-function sendMessage(){
+let sending=false;
+async function sendMessage(){
 const value=promptBox.value.trim();
-if(!value)return;
+if(!value||sending)return;
 current.push({role:'user',text:value});
 if(!chats.includes(current))chats.unshift(current);
 promptBox.value='';
 render();
 updateHistory();
-const reply='Nova AI interface is ready, but the AI backend is not connected yet. The next development step will connect a secure AI service so I can generate real answers.';
-current.push({role:'assistant',text:reply});
+sending=true;
+const sendButton=document.getElementById('send');
+sendButton.disabled=true;
+sendButton.textContent='Thinking...';
+try{
+const response=await fetch('/api/chat',{
+method:'POST',
+headers:{'Content-Type':'application/json'},
+body:JSON.stringify({
+messages:current.map(m=>({role:m.role,content:m.text}))
+})
+});
+const data=await response.json();
+if(!response.ok)throw new Error(data.error||'Request failed');
+current.push({role:'assistant',text:data.reply||'No response received.'});
+}catch(error){
+current.push({role:'assistant',text:'Sorry, I could not get a response. '+(error.message||'Please try again.')});
+}finally{
+sending=false;
+sendButton.disabled=false;
+sendButton.textContent='↑ Send';
 render();
+updateHistory();
+promptBox.focus();
+}
 }
 function suggest(value){promptBox.value=value;sendMessage()}
 function newChat(){if(current.length)chats.unshift(current);current=[];render();updateHistory();promptBox.focus()}
