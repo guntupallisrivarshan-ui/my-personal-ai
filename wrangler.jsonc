@@ -1,5 +1,6 @@
 
 
+
 {
   "name": "my-personal-ai",
   "main": "./src/worker.js",
@@ -11,6 +12,13 @@
   "ai": {
     "binding": "AI"
   },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "nova-ai-database",
+      "database_id": "6dcb9f27-3e84-4e6b-9bea-0c836dd150c7"
+    }
+  ],
   "ratelimits": [
     {
       "name": "NOVA_RATE_LIMITER",
@@ -22,4 +30,3 @@
     }
   ]
 }
-
